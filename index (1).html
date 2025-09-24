@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>🤖 AI-Powered Gym Trainer</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body{font-family:Arial, sans-serif;margin:0;padding:20px;
+       background:linear-gradient(to right,#1f4037,#99f2c8);transition:.5s}
+  h2{margin-top:30px}
+  input,select,button,textarea{margin:6px 0;padding:8px;width:100%;
+        border:1px solid #ccc;border-radius:8px}
+  button{background:#1f4037;color:#fff;cursor:pointer;transition:.3s}
+  button:hover{background:#14532d}
+  .section{background:rgba(255,255,255,.85);padding:15px;border-radius:12px;margin-bottom:20px}
+  .dark{background:#121212;color:#fff}
+  .dark .section{background:rgba(34,34,34,.9)}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  th,td{border:1px solid #ccc;padding:8px;text-align:center}
+  th{background:#eee}.dark th{background:#333}
+  #chatbox,#communityFeed{border:1px solid #ccc;padding:10px;min-height:80px}
+  .exercise-card img{width:100px;height:100px;object-fit:cover;border-radius:12px;margin-bottom:10px}
+  .exercise-card iframe{width:100%;max-width:400px;height:225px;border-radius:12px;margin-top:10px}
+</style>
+</head>
+<body>
+<button onclick="toggleDark()">🌙 Toggle Dark Mode</button>
+<select id="langSelect" onchange="setLang(this.value)">
+  <option value="en">English</option>
+  <option value="hi">हिन्दी</option>
+  <option value="mr">मराठी</option>
+</select>
+<div id="content"><!-- dynamic text will be inserted --></div>
+<script>
+/* ---------- i18n text ---------- */
+const t={
+  en:{profile:"👤 User Profile & Progress Tracking",name:"Name",age:"Age",gender:"Gender",
+      height:"Height (cm)",weight:"Weight (kg)",goal:"Fitness Goal",save:"Save Profile",
+      bmi:"⚖️ BMI Calculator",calcBmi:"Calculate BMI",goals:"🎯 Customizable Goals",
+      addGoal:"Add Goal",weightLog:"⚖️ Weight Logging",exercise:"📚 Exercise Library",
+      nutrition:"🥗 Nutrition Planning",diet:"🍴 AI Diet Planner",
+      workout:"🏋️ AI Workout Generator",hydration:"💧 Hydration Tracker",
+      sleep:"😴 Sleep Tracker",reminder:"⏰ Workout Reminders",
+      progress:"📅 Daily Progress & Gamification",chat:"🤖 AI Fitness Chatbot",
+      community:"🌐 Community",analytics:"📊 Advanced Analytics",
+      dietType:"Category wise Diet",veg:"Vegetarian",nonveg:"Non-Vegetarian",
+      dailyCal:"Daily Calorie Goal"},
+  hi:{profile:"👤 उपयोगकर्ता प्रोफ़ाइल व प्रगति",name:"नाम",age:"आयु",gender:"लिंग",
+      height:"ऊँचाई (सेमी)",weight:"वज़न (किग्रा)",goal:"फिटनेस लक्ष्य",save:"प्रोफ़ाइल सेव करें",
+      bmi:"⚖️ बीएमआई कैलकुलेटर",calcBmi:"बीएमआई निकालें",goals:"🎯 लक्ष्य",
+      addGoal:"लक्ष्य जोड़ें",weightLog:"⚖️ वज़न लॉग",exercise:"📚 व्यायाम लाइब्रेरी",
+      nutrition:"🥗 पोषण योजना",diet:"🍴 एआई डाइट प्लानर",
+      workout:"🏋️ एआई वर्कआउट",hydration:"💧 जल सेवन",
+      sleep:"😴 नींद ट्रैकर",reminder:"⏰ वर्कआउट रिमाइंडर",
+      progress:"📅 दैनिक प्रगति व गेमिफिकेशन",chat:"🤖 एआई फिटनेस चैटबॉट",
+      community:"🌐 समुदाय",analytics:"📊 उन्नत विश्लेषण",
+      dietType:"श्रेणीवार डाइट",veg:"शाकाहारी",nonveg:"मांसाहारी",
+      dailyCal:"दैनिक कैलोरी लक्ष्य"},
+  mr:{profile:"👤 वापरकर्ता प्रोफाइल व प्रगती",name:"नाव",age:"वय",gender:"लिंग",
+      height:"उंची (सेमी)",weight:"वजन (किलो)",goal:"फिटनेस उद्दिष्ट",save:"प्रोफाइल सेव करा",
+      bmi:"⚖️ बीएमआय कॅल्क्युलेटर",calcBmi:"बीएमआय काढा",goals:"🎯 उद्दिष्टे",
+      addGoal:"उद्दिष्ट जोडा",weightLog:"⚖️ वजन नोंद",exercise:"📚 व्यायाम लायब्ररी",
+      nutrition:"🥗 पोषण योजना",diet:"🍴 एआय आहार नियोजक",
+      workout:"🏋️ एआय वर्कआउट",hydration:"💧 पाणी सेवन",
+      sleep:"😴 झोप ट्रॅकर",reminder:"⏰ वर्कआउट रिमाइंडर",
+      progress:"📅 दैनंदिन प्रगती व गेमिफिकेशन",chat:"🤖 एआय फिटनेस चॅटबॉट",
+      community:"🌐 समुदाय",analytics:"📊 प्रगत विश्लेषण",
+      dietType:"वर्गनिहाय आहार",veg:"शाकाहारी",nonveg:"मांसाहारी",
+      dailyCal:"दैनंदिन कॅलरी लक्ष्य"}
+};
+let lang='en';
+function setLang(l){lang=l;render();}
+function L(k){return t[lang][k]||k;}
+
+/* ---------- state ---------- */
+let dark=false,xp=0,level=1,weights=[],goals=[],progress=[];
+let weightChart,analyticsChart;
+
+/* ---------- functions ---------- */
+function toggleDark(){dark=!dark;document.body.classList.toggle('dark',dark);}
+function gainXP(v){xp+=v;if(xp>=100){level++;xp-=100}id("xp").innerText=xp;id("lvl").innerText=level;id("xpBar").value=xp;}
+function saveProfile(){alert("✅ "+L("save"));gainXP(10);}
+function calcBMI(){let h=+id("pHeight").value,w=+id("pWeight").value;
+ if(!h||!w)return id("bmiOut").innerText="⚠️ enter height/weight";
+ let bmi=(w/((h/100)**2)).toFixed(1);
+ let s=bmi<18.5?"Underweight":bmi<24.9?"Normal":bmi<29.9?"Overweight":"Obese";
+ id("bmiOut").innerHTML=`${bmi} (${s})`;gainXP(5);}
+function addGoal(){let g=id("goalInput").value;if(!g)return;goals.push(g);
+ id("goalList").innerHTML+=`<li>${g}</li>`;id("goalInput").value="";gainXP(5);}
+function logWeight(){let w=id("weightInput").value;if(!w)return;weights.push(w);updateWeight();gainXP(5);}
+function updateWeight(){if(weightChart)weightChart.destroy();
+ weightChart=new Chart(id("weightChart"),{type:'line',data:{labels:weights.map((_,i)=>i+1),
+ datasets:[{label:'Weight',data:weights,borderColor:'blue',fill:false}]}});}
+
+/* --- Exercise DB with YouTube video IDs (UPDATED) --- */
+const exerciseDB={
+  Pushups:{steps:["Plank start","Lower chest","Push up","Core tight"],video:"IODxDxX7oi4"},
+  Squats:{steps:["Stand","Bend knees","Lower","Push heels"],video:"YaXPRqUwItQ"},
+  Plank:{steps:["Forearm plank","Straight body","Engage core","Hold"],video:"pSHjTRCQxIw"},
+  Lunges:{steps:["Step forward","Lower hips","Knee 90°","Return"],video:"QOVaHwm-Q6U"},
+  "Pull Ups":{steps:["Hang from bar","Pull chin above bar","Lower slowly"],video:"eGo4IYlbE5g"},
+  Deadlift:{steps:["Feet hip-width","Grip bar","Lift with flat back","Stand tall"],video:"op9kVnSso6Q"},
+  "Biceps Curls":{steps:["Stand tall","Curl weights up","Squeeze biceps","Lower slowly"],video:"ykJmrZ5v0Oo"},
+  "Triceps Dips":{steps:["Hands on bench","Lower body","Push up","Keep elbows close"],video:"0326dy_-CzM"},
+  "Overhead Shoulder Press":{steps:["Stand upright","Press weights overhead","Lower slowly","Keep core tight"],video:"qEwKCR5JCog"},
+  "Dumbbell Press":{steps:["Lie on bench","Hold dumbbells at chest","Press upward","Lower slowly"],video:"VmB1G1K7v94"},
+  "Situps":{steps:["Lie on back","Knees bent","Lift torso to knees","Lower back down"],video:"1fbU_MkV7NE"}
+};
+
+function searchEx(){
+ let q=id("exSearch").value.toLowerCase();
+ let list=Object.keys(exerciseDB).filter(e=>e.toLowerCase().includes(q))
+   .map(e=>`<li onclick="showEx('${e}')">🏋️ ${e}</li>`).join("");
+ id("exList").innerHTML=list;
+}
+function showEx(name){
+ let ex=exerciseDB[name];
+ let stepsHtml=ex.steps.map(s=>`<li>${s}</li>`).join("");
+ let videoHtml=`<iframe src="https://www.youtube.com/embed/${ex.video}" frameborder="0" allowfullscreen></iframe>`;
+ id("exDetail").innerHTML=`<div class="exercise-card"><h4>${name}</h4><ol>${stepsHtml}</ol>${videoHtml}</div>`;
+}
+
+function macros(){let c=id("calGoal").value;
+ if(c)id("macroOut").innerHTML=`Protein ${(c*0.3/4).toFixed(1)}g<br>Carbs ${(c*0.4/4).toFixed(1)}g<br>Fats ${(c*0.3/9).toFixed(1)}g`;}
+function aiDiet(type){let g=id("pGoal").value;
+ let plan="🥗 Balanced meals";
+ if(type==='veg') plan="Veg plan: dal, tofu, veggies.";
+ else plan="Non-veg plan: eggs, chicken, fish.";
+ id("dietOut").innerHTML=`<b>${g}</b><br>${plan}`;gainXP(10);}
+function aiWorkout(){let g=id("pGoal").value;
+ let all=Object.keys(exerciseDB);let r=[];
+ for(let i=0;i<3;i++)r.push(all[Math.floor(Math.random()*all.length)]);
+ id("workoutOut").innerText=`${g}: ${r.join(", ")}`;gainXP(10);}
+function logWater(){id("waterOut").innerText="💧 "+id("waterInput").value+" glasses";gainXP(2);}
+function logSleep(){id("sleepOut").innerText="😴 "+id("sleepInput").value+" hrs";gainXP(2);}
+let reminders=[];
+function setRem(){let t=id("remTime").value;if(!t)return;
+ reminders.push(t);id("remList").innerHTML+=`<li>${t}</li>`;gainXP(3);}
+function addProg(){let d=id("progDate").value,w=id("progWork").value,e=id("progDiet").value;
+ if(!d||!w||!e)return alert("fill all");
+ progress.push({d,w,e,wd:false,dd:false});renderProg();gainXP(5);}
+function toggleProg(i,k){progress[i][k]=!progress[i][k];renderProg();gainXP(1);}
+function renderProg(){id("progBody").innerHTML=progress.map((p,i)=>`
+  <tr><td>${p.d}</td><td>${p.w}</td>
+  <td><input type="checkbox" ${p.wd?'checked':''} onclick="toggleProg(${i},'wd')"></td>
+  <td>${p.e}</td>
+  <td><input type="checkbox" ${p.dd?'checked':''} onclick="toggleProg(${i},'dd')"></td></tr>`).join("");}
+function chat(){let q=id("chatInput").value.toLowerCase();let r="Stay strong!";
+ if(q.includes("diet"))r="Eat balanced macros.";
+ if(q.includes("workout"))r="Do compound lifts.";
+ id("chatbox").innerHTML+=`<div><b>You:</b> ${q}</div><div><b>AI:</b> ${r}</div>`;
+ id("chatInput").value="";}
+function post(){let p=id("postInput").value;let n=id("pName").value||"User";
+ if(p){let f=id("communityFeed");if(f.innerText==="No posts")f.innerHTML="";
+ f.innerHTML=`<div><b>${n}:</b> ${p}</div>`+f.innerHTML;id("postInput").value="";gainXP(5);}}
+function showAnalytics(){if(analyticsChart)analyticsChart.destroy();
+ analyticsChart=new Chart(id("analyticsChart"),{type:'bar',
+ data:{labels:['XP','Level'],datasets:[{label:'Progress',data:[xp,level],backgroundColor:['#4caf50','#2196f3']}]}});}
+function id(x){return document.getElementById(x);}
+function render(){
+document.getElementById("content").innerHTML=`
+<div class="section"><h2>${L('profile')}</h2>
+<input id="pName" placeholder="${L('name')}">
+<input id="pAge" type="number" placeholder="${L('age')}">
+<select id="pGender"><option>Male</option><option>Female</option><option>Other</option></select>
+<input id="pHeight" type="number" placeholder="${L('height')}">
+<input id="pWeight" type="number" placeholder="${L('weight')}">
+<select id="pGoal">
+  <option>Weight Loss</option><option>Weight Gain</option>
+  <option>Muscle Gain</option><option>Strength</option>
+  <option>Endurance</option><option>Flexibility</option><option>Maintenance</option></select>
+<button onclick="saveProfile()">${L('save')}</button></div>
+
+<div class="section"><h2>${L('bmi')}</h2>
+<button onclick="calcBMI()">${L('calcBmi')}</button><div id="bmiOut"></div></div>
+
+<div class="section"><h2>${L('goals')}</h2>
+<input id="goalInput" placeholder="${L('addGoal')}"><button onclick="addGoal()">${L('addGoal')}</button>
+<ul id="goalList"></ul></div>
+
+<div class="section"><h2>${L('weightLog')}</h2>
+<input id="weightInput" type="number" placeholder="${L('weight')}"><button onclick="logWeight()">${L('weightLog')}</button>
+<canvas id="weightChart"></canvas></div>
+
+<div class="section"><h2>${L('exercise')}</h2>
+<input id="exSearch" placeholder="Search..." onkeyup="searchEx()"><ul id="exList"></ul><div id="exDetail"></div></div>
+
+<div class="section"><h2>${L('nutrition')}</h2>
+<input id="calGoal" type="number" placeholder="${L('dailyCal')}"><button onclick="macros()">Macros</button>
+<div id="macroOut"></div></div>
+
+<div class="section"><h2>${L('diet')}</h2>
+<button onclick="aiDiet('veg')">${L('veg')}</button>
+<button onclick="aiDiet('nonveg')">${L('nonveg')}</button>
+<div id="dietOut"></div></div>
+
+<div class="section"><h2>${L('workout')}</h2>
+<button onclick="aiWorkout()">Generate</button><div id="workoutOut"></div></div>
+
+<div class="section"><h2>${L('hydration')}</h2>
+<input id="waterInput" type="number" placeholder="glasses"><button onclick="logWater()">Log</button><div id="waterOut"></div></div>
+
+<div class="section"><h2>${L('sleep')}</h2>
+<input id="sleepInput" type="number" placeholder="hours"><button onclick="logSleep()">Log</button><div id="sleepOut"></div></div>
+
+<div class="section"><h2>${L('reminder')}</h2>
+<input id="remTime" type="time"><button onclick="setRem()">Set</button><ul id="remList"></ul></div>
+
+<div class="section"><h2>${L('progress')}</h2>
+<input id="progDate" type="date">
+<input id="progWork" placeholder="Workout">
+<input id="progDiet" placeholder="Diet">
+<button onclick="addProg()">Add</button>
+<table><thead><tr><th>Date</th><th>Workout</th><th>Done</th><th>Diet</th><th>Done</th></tr></thead><tbody id="progBody"></tbody></table>
+<div><b>XP:</b> <span id="xp">0</span> | <b>Level:</b> <span id="lvl">1</span></div>
+<progress id="xpBar" value="0" max="100"></progress></div>
+
+<div class="section"><h2>${L('chat')}</h2>
+<input id="chatInput" placeholder="Ask..."><button onclick="chat()">Send</button><div id="chatbox"></div></div>
+
+<div class="section"><h2>${L('community')}</h2>
+<textarea id="postInput"></textarea><button onclick="post()">Post</button><div id="communityFeed">No posts</div></div>
+<div class="section"><h2>${L('analytics')}</h2>
+<button onclick="showAnalytics()">Show</button><canvas id="analyticsChart"></canvas></div>
+`; }
+render();
+</script>
+</body>
+</html>
